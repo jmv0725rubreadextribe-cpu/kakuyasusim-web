@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>格安SIM 節約シミュレーター</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+  <style>
+    body {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+      background: #f5f5f0;
+    }
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #d1d5db;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #111827;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px #d1d5db;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+    }
+    .plan-card-best {
+      border: 2px solid #1D9E75 !important;
+    }
+    #results-section {
+      display: none;
+    }
+    .fade-in {
+      animation: fadeIn 0.35s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+
+  <div class="max-w-md mx-auto">
+
+    <!-- ヘッダー -->
+    <div class="mb-6">
+      <p class="text-xs text-gray-400 tracking-widest uppercase font-medium mb-1">SIM Savings</p>
+      <h1 class="text-2xl font-semibold text-gray-900">格安SIM<br>節約シミュレーター</h1>
+      <p class="text-sm text-gray-500 mt-2">現在のスマホ料金とデータ使用量を入力すると、<br>おすすめの格安SIMプランと年間節約額がわかります。</p>
+    </div>
+
+    <!-- 入力フォーム -->
+    <div class="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm mb-4">
+
+      <!-- 月額料金 -->
+      <div class="mb-5">
+        <label class="block text-xs text-gray-500 tracking-wide uppercase font-medium mb-2">現在の月額スマホ料金</label>
+        <div class="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:border-gray-400 transition-colors">
+          <input
+            type="number"
+            id="current-fee"
+            placeholder="8000"
+            min="0"
+            max="50000"
+            class="flex-1 px-4 py-3 text-gray-900 text-lg outline-none bg-transparent"
+          />
+          <span class="px-4 py-3 text-sm text-gray-400 bg-gray-50 border-l border-gray-200 whitespace-nowrap">円 / 月</span>
+        </div>
+      </div>
+
+      <!-- データ使用量スライダー -->
+      <div class="mb-2">
+        <div class="flex justify-between items-center mb-3">
+          <label class="text-xs text-gray-500 tracking-wide uppercase font-medium">毎月のデータ使用量</label>
+          <span class="text-lg font-semibold text-gray-900"><span id="gb-val">5</span> <span class="text-sm font-normal text-gray-500">GB</span></span>
+        </div>
+        <input type="range" id="data-gb" min="1" max="50" step="1" value="5" />
+        <div class="flex justify-between text-xs text-gray-400 mt-1">
+          <span>1 GB</span>
+          <span>50 GB</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 計算ボタン -->
+    <button
+      onclick="calculate()"
+      class="w-full bg-gray-900 text-white rounded-xl py-4 text-base font-medium tracking-wide hover:bg-gray-700 active:scale-95 transition-all duration-150"
+    >
+      節約額を計算する
+    </button>
+
+    <!-- 結果セクション -->
+    <div id="results-section" class="mt-6 fade-in">
+
+      <!-- 年間節約額ヒーロー -->
+      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-5 text-center mb-5">
+        <p class="text-xs text-emerald-600 tracking-widest uppercase font-medium mb-1">最大年間節約額</p>
+        <p id="max-save" class="text-3xl font-semibold text-emerald-700 my-1"></p>
+        <p id="save-subtext" class="text-xs text-emerald-600 mt-1"></p>
+      </div>
+
+      <!-- プランリスト -->
+      <p class="text-xs text-gray-400 tracking-widest uppercase font-medium mb-3">おすすめプラン</p>
+      <div id="plan-list" class="space-y-3"></div>
+
+      <!-- 免責 -->
+      <p class="text-xs text-gray-400 text-center mt-5 leading-relaxed">
+        ※ 表示の料金は目安です。実際のプランは各社サイトでご確認ください。
+      </p>
+    </div>
+
+  </div>
+
+  <script>
+    // --- スライダー ---
+    const slider = document.getElementById('data-gb');
+    const gbVal = document.getElementById('gb-val');
+    slider.addEventListener('input', () => { gbVal.textContent = slider.value; });
+
+    // --- プランデータ ---
+    const PLANS = [
+      {
+        name: 'ahamo（NTTドコモ）',
+        gb: 20,
+        price: 2970,
+        tags: ['5G対応', '海外ローミング', '国内通話5分無料'],
+        badge: 'popular',
+        url: '#ahamo'
+      },
+      {
+        name: 'povo 2.0（au）',
+        gb: 3,
+        price: 990,
+        tags: ['トッピング制', '24時間使い放題オプション', 'データ無制限（条件付き）'],
+        badge: null,
+        url: '#povo'
+      },
+      {
+        name: 'LINEMO（ソフトバンク）',
+        gb: 3,
+        price: 990,
+        tags: ['LINEギガフリー', 'ミニプランあり', 'PayPayポイント還元'],
+        badge: null,
+        url: '#linemo'
+      },
+      {
+        name: 'IIJmio ギガプラン',
+        gb: 5,
+        price: 990,
+        tags: ['eSIM対応', 'SMS機能付き', 'データシェア可'],
+        badge: null,
+        url: '#iij'
+      },
+      {
+        name: '楽天モバイル',
+        gb: 9999,
+        price: 3278,
+        tags: ['データ無制限', 'Rakuten Link通話無料', '楽天ポイント還元'],
+        badge: null,
+        url: '#rakuten'
+      },
+      {
+        name: 'mineo マイピタ',
+        gb: 5,
+        price: 1518,
+        tags: ['パケットシェア', 'フリータンク', 'ゆずるね割'],
+        badge: null,
+        url: '#mineo'
+      },
+      {
+        name: 'UQ mobile',
+        gb: 15,
+        price: 2365,
+        tags: ['au回線', 'コミコミプラン', 'トクトクプラン'],
+        badge: null,
+        url: '#uq'
+      },
+    ];
+
+    // --- プラン選定 ---
+    function getBestPlans(gb) {
+      let suitable = PLANS.filter(p => p.gb >= gb).sort((a, b) => a.price - b.price);
+      if (gb > 20) {
+        const unlimited = PLANS.filter(p => p.gb === 9999);
+        suitable = [...unlimited, ...suitable].filter((v, i, a) => a.indexOf(v) === i);
+      }
+      if (suitable.length === 0) suitable = PLANS.slice().sort((a, b) => a.price - b.price);
+      return suitable.slice(0, 3);
+    }
+
+    // --- 計算 ---
+    function calculate() {
+      const feeEl = document.getElementById('current-fee');
+      const fee = parseInt(feeEl.value);
+      const gb = parseInt(slider.value);
+
+      if (!fee || fee < 100) {
+        feeEl.focus();
+        feeEl.style.outlineColor = '#ef4444';
+        return;
+      }
+
+      const plans = getBestPlans(gb);
+      const cheapest = plans[0];
+      const maxSave = Math.max(0, fee - cheapest.price);
+      const annualSave = maxSave * 12;
+
+      document.getElementById('max-save').textContent =
+        '年間 ' + annualSave.toLocaleString('ja-JP') + ' 円';
+      document.getElementById('save-subtext').textContent =
+        '月額 ' + maxSave.toLocaleString('ja-JP') + ' 円 × 12ヶ月（現在 ' +
+        fee.toLocaleString('ja-JP') + ' 円 → 最安 ' +
+        cheapest.price.toLocaleString('ja-JP') + ' 円）';
+
+      const list = document.getElementById('plan-list');
+      list.innerHTML = '';
+
+      plans.forEach((plan, i) => {
+        const save = Math.max(0, fee - plan.price);
+        const annSave = save * 12;
+        const isBest = i === 0;
+        const gbText = plan.gb === 9999 ? 'データ無制限' : plan.gb + ' GB';
+
+        const badgeHTML = isBest
+          ? '<span class="inline-block text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-medium mb-2">最もお得</span>'
+          : plan.badge === 'popular'
+            ? '<span class="inline-block text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-medium mb-2">人気</span>'
+            : '';
+
+        const tagsHTML = plan.tags.map(t =>
+          `<span class="inline-block text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">${t}</span>`
+        ).join('');
+
+        const saveLine = save > 0
+          ? `<p class="text-sm text-emerald-600 font-medium mt-2">
+               <i class="ti ti-trending-down mr-1" style="vertical-align:-2px;"></i>
+               月 ${save.toLocaleString('ja-JP')} 円・年 ${annSave.toLocaleString('ja-JP')} 円の節約
+             </p>`
+          : `<p class="text-xs text-gray-400 mt-2">現在と同程度か割高なプランです</p>`;
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-2xl border ${isBest ? 'plan-card-best' : 'border-gray-100'} p-4 shadow-sm`;
+
+        card.innerHTML = `
+          ${badgeHTML}
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-base font-semibold text-gray-900">${plan.name}</p>
+              <p class="text-xs text-gray-400 mt-0.5">${gbText}</p>
+            </div>
+            <div class="text-right ml-4 flex-shrink-0">
+              <p class="text-xl font-semibold text-gray-900">${plan.price.toLocaleString('ja-JP')}<span class="text-xs font-normal text-gray-400"> 円/月〜</span></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3">${tagsHTML}</div>
+          ${saveLine}
+          <button
+            onclick="window.open('${plan.url}', '_blank')"
+            class="w-full mt-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-500 flex items-center justify-center gap-1.5 hover:bg-gray-50 active:scale-95 transition-all duration-150"
+          >
+            <i class="ti ti-external-link" style="font-size:15px;"></i>
+            詳細を見る（アフィリエイトリンク用）
+          </button>
+        `;
+
+        list.appendChild(card);
+      });
+
+      const resultsSection = document.getElementById('results-section');
+      resultsSection.style.display = 'block';
+      resultsSection.classList.remove('fade-in');
+      void resultsSection.offsetWidth;
+      resultsSection.classList.add('fade-in');
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  </script>
+</body>
+</html>
